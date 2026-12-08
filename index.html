@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>بيت جدي</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#2f7d6d">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf6ef;--card:#fff;--tx:#2b2620;--mu:#7a7064;--ac:#2f7d6d;--ac2:#e8f3f0;--wr:#c0392b;--wr2:#fdecea;--bd:#e6ddcf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1a17;--card:#27241f;--tx:#f1ebe0;--mu:#a69c8d;--ac:#5fc2ad;--ac2:#23362f;--wr:#ff8a7a;--wr2:#3b2420;--bd:#3a352d}}
+:root[data-theme="dark"]{--bg:#1c1a17;--card:#27241f;--tx:#f1ebe0;--mu:#a69c8d;--ac:#5fc2ad;--ac2:#23362f;--wr:#ff8a7a;--wr2:#3b2420;--bd:#3a352d}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:18px;line-height:1.5;padding:14px;max-width:560px;margin:0 auto}
+h1{font-size:24px;margin:4px 0 10px}
+.who{display:flex;gap:8px;margin-bottom:12px}
+.who button,.tabs button{flex:1;padding:12px;border-radius:14px;border:2px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-weight:600}
+.who button.on,.tabs button.on{border-color:var(--ac);background:var(--ac2);color:var(--ac)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{padding:10px 4px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}.row .t{flex:1}
+.mu{color:var(--mu);font-size:15px}
+.alert{background:var(--wr2);border:2px solid var(--wr);color:var(--wr);border-radius:16px;padding:14px;margin-bottom:12px;font-weight:700;font-size:20px}
+.big{width:100%;padding:16px;font-size:20px;border-radius:14px;border:0;background:var(--ac);color:#fff;font-weight:700}
+.ok{padding:10px 16px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:inherit;font-weight:700}
+.x{background:none;border:0;color:var(--mu);font-size:20px;padding:6px}
+.done{opacity:.55;text-decoration:line-through}
+input{font:inherit;padding:12px;border-radius:12px;border:2px solid var(--bd);background:var(--card);color:var(--tx);width:100%}
+.add{display:flex;gap:8px;margin:10px 0}.add input[type=time]{width:130px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.quick button{padding:18px 6px;border-radius:14px;border:2px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-size:19px;font-weight:600}
+.note{font-size:14px;color:var(--mu);text-align:center;margin-top:14px}
+.badge{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--ac2);color:var(--ac)}
+.empty{text-align:center;color:var(--mu);padding:18px}
+</style>
+</head>
+<body>
+<h1>🏡 بيت جدي</h1>
+<div class="who"><button id="wg">👴 أنا جدي</button><button id="wn">👩 أنا نانتي</button></div>
+<div id="alerts"></div>
+<div class="tabs"><button data-t="med">💊 الدواء</button><button data-t="req">🗣️ طلبات</button><button data-t="shop">🛒 البيت</button><button data-t="set">⚙️</button></div>
+<div id="view"></div>
+<div class="note" id="mode"></div>
+
+<script>
+var role="nanny",tab="med",items=[],store=null,coll=null,local=false;
+try{role=localStorage.getItem("role")||"nanny";tab=localStorage.getItem("tab")||"med"}catch(e){}
+var $=function(s){return document.querySelector(s)};
+function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function nowMin(){var d=new Date();return d.getHours()*60+d.getMinutes()}
+function toMin(t){var p=(t||"0:0").split(":");return +p[0]*60+ +p[1]}
+function fmt(t){var p=t.split(":"),h=+p[0],m=p[1],s=h>=12?"م":"ص";h=h%12||12;return h+":"+m+" "+s}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function save(){try{localStorage.setItem("role",role);localStorage.setItem("tab",tab)}catch(e){}}
+
+/* التخزين محلي على التلفون ويشتغل بدون نت */
+function saveLocal(){try{localStorage.setItem("items",JSON.stringify(items))}catch(e){}}
+try{items=JSON.parse(localStorage.getItem("items")||"[]")}catch(e){items=[]}
+function put(it){var i=items.findIndex(function(x){return x.id===it.id});if(i<0)items.push(it);else items[i]=it;saveLocal();render()}
+function del(id){items=items.filter(function(x){return x.id!==id});saveLocal();render()}
+function add(o){o.id="i"+Date.now()+Math.floor(Math.random()*999);o.by=role;o.created=Date.now();o.done=false;put(o);return o}
+function cfg(k){try{return localStorage.getItem(k)||""}catch(e){return""}}
+function wa(phone,text){
+  var n=(phone||"").replace(/\D/g,"").replace(/^00/,"");
+  window.open("https://wa.me/"+n+"?text="+encodeURIComponent(text),"_blank");
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+render();
+
+function list(type){return items.filter(function(x){return x.type===type})}
+function meds(){return list("med").sort(function(a,b){return toMin(a.time)-toMin(b.time)})}
+function medDue(m){return m.last!==today()&&toMin(m.time)<=nowMin()}
+
+function renderAlerts(){
+  var due=meds().filter(medDue),a=$("#alerts");
+  a.innerHTML=due.map(function(m){return '<div class="alert">⏰ موعد الدواء: '+esc(m.text)+' ('+fmt(m.time)+')</div>'}).join("");
+  var key=due.map(function(m){return m.id}).join();
+  if(key&&key!==renderAlerts.k&&navigator.vibrate){try{navigator.vibrate([300,150,300])}catch(e){}}
+  renderAlerts.k=key;
+}
+function render(){
+  $("#wg").className=role==="grandpa"?"on":"";$("#wn").className=role==="nanny"?"on":"";
+  document.querySelectorAll(".tabs button").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
+  renderAlerts();
+  var v=$("#view");
+  if(tab==="med")v.innerHTML=medView();
+  else if(tab==="req")v.innerHTML=reqView();
+  else if(tab==="shop")v.innerHTML=shopView();
+  else v.innerHTML=setView();
+}
+function addForm(id,ph,withTime){
+  return '<div class="add">'+(withTime?'<input type="time" id="'+id+'t">':'')+'<input id="'+id+'" placeholder="'+ph+'"><button class="ok" data-add="'+id+'">إضافة</button></div>';
+}
+function medView(){
+  var h="",m=meds();
+  if(!m.length)h+='<div class="empty">ما في أدوية مسجلة بعد</div>';
+  m.forEach(function(x){
+    var taken=x.last===today(),due=medDue(x);
+    h+='<div class="card'+(due?'" style="border-color:var(--wr)':'')+'"><div class="row"><div class="t"><b class="'+(taken?'done':'')+'">'+esc(x.text)+'</b><div class="mu">'+fmt(x.time)+(taken?' · <span class="badge">انأخذ اليوم ✓</span>':'')+'</div></div>'+
+    (taken?'<button class="x" data-undo="'+x.id+'">↩️</button>':'<button class="ok" data-take="'+x.id+'">أخذها ✓</button>')+
+    (role==="nanny"?'<button class="x" data-del="'+x.id+'">🗑️</button>':'')+'</div></div>';
+  });
+  if(role==="nanny")h+='<div class="card"><b>إضافة دواء جديد</b>'+addForm("m","اسم الدواء والجرعة",true)+'</div>';
+  return h;
+}
+function reqView(){
+  var h="";
+  if(role==="grandpa"){
+    h+='<div class="quick">'+["💧 بدي مي","🍽️ بدي أكل","☕ بدي شاي","🚻 بدي حمام","🤕 مو مرتاح","📞 بدي إتصل"].map(function(q){return '<button data-q="'+q.slice(3)+'">'+q+'</button>'}).join("")+'</div>';
+    h+='<div class="card"><b>أو اكتب شو بدك</b>'+addForm("r","اكتب هون…")+'</div>';
+  }else h+='<div class="card"><b>سجّلي شو قال جدي</b>'+addForm("r","مثلاً: بدو دفاية بالغرفة")+'</div>';
+  var r=list("req").sort(function(a,b){return b.created-a.created});
+  if(!r.length)h+='<div class="empty">ما في طلبات</div>';
+  r.forEach(function(x){h+=itemRow(x,x.by==="grandpa"?"👴 جدي":"👩 نانتي")});
+  return h;
+}
+function shopView(){
+  var h='<div class="card"><b>شو ناقص بالبيت؟</b>'+addForm("s","مثلاً: خبز، حليب، فوط")+'</div>';
+  var r=list("shop").sort(function(a,b){return (a.done-b.done)||(b.created-a.created)});
+  if(!r.length)h+='<div class="empty">القائمة فاضية</div>';
+  else h+='<button class="big" data-sendshop="1" style="margin-bottom:10px">📲 أرسل القائمة بالواتساب</button>';
+  r.forEach(function(x){h+=itemRow(x,x.by==="grandpa"?"👴 جدي":"👩 نانتي")});
+  return h;
+}
+function setView(){
+  return '<div class="card"><b>📱 رقم نانتي (يوصله طلبات جدي)</b><div class="add"><input id="p1" type="tel" dir="ltr" placeholder="مثال: 962791234567" value="'+esc(cfg("pn"))+'"></div>'+
+  '<b>🛒 رقم اللي بيشتري للبيت (اختياري)</b><div class="add"><input id="p2" type="tel" dir="ltr" placeholder="إذا فاضي بتختار جهة الاتصال" value="'+esc(cfg("ps"))+'"></div>'+
+  '<div class="mu">اكتب الرقم مع رمز البلد بدون + وبدون صفر</div><button class="big" data-saveset="1" style="margin-top:10px">حفظ</button></div>';
+}
+function itemRow(x,who){
+  return '<div class="card"><div class="row"><button class="ok" style="background:'+(x.done?'var(--mu)':'var(--ac)')+'" data-tog="'+x.id+'">'+(x.done?'↩️':'✓')+'</button><div class="t"><span class="'+(x.done?'done':'')+'">'+esc(x.text)+'</span><div class="mu">'+who+'</div></div><button class="x" data-wa="'+x.id+'">📲</button><button class="x" data-del="'+x.id+'">🗑️</button></div></div>';
+}
+function find(id){return items.find(function(x){return x.id===id})}
+
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.id==="wg"){role="grandpa";save();render();return}
+  if(b.id==="wn"){role="nanny";save();render();return}
+  if(b.dataset.t){tab=b.dataset.t;save();render();return}
+  var it;
+  if(b.dataset.add){
+    var id=b.dataset.add,inp=$("#"+id),txt=inp.value.trim();if(!txt)return;
+    if(id==="m"){var tm=$("#mt").value;if(!tm){$("#mt").focus();return}add({type:"med",text:txt,time:tm,last:""})}
+    else{var n=add({type:id==="r"?"req":"shop",text:txt});if(id==="r"&&role==="grandpa")wa(cfg("pn"),"👴 جدي بدو: "+n.text)}
+    inp.value="";return;
+  }
+  if(b.dataset.q){var o=add({type:"req",text:b.dataset.q});wa(cfg("pn"),"👴 جدي بدو: "+o.text);return}
+  if(b.dataset.saveset){try{localStorage.setItem("pn",$("#p1").value.trim());localStorage.setItem("ps",$("#p2").value.trim())}catch(e){}b.textContent="✅ انحفظ";return}
+  if(b.dataset.sendshop){var l=list("shop").filter(function(x){return !x.done}).map(function(x){return "• "+x.text});wa(cfg("ps"),"🛒 حاجيات البيت:\n"+l.join("\n"));return}
+  if(b.dataset.wa&&(it=find(b.dataset.wa))){wa(it.by==="grandpa"?cfg("pn"):"","🗣️ "+(it.by==="grandpa"?"جدي بدو: ":"")+it.text);return}
+  if(b.dataset.take&&(it=find(b.dataset.take))){it.last=today();put(it);return}
+  if(b.dataset.undo&&(it=find(b.dataset.undo))){it.last="";put(it);return}
+  if(b.dataset.tog&&(it=find(b.dataset.tog))){it.done=!it.done;put(it);return}
+  if(b.dataset.del){if(b.dataset.armed){del(b.dataset.del)}else{b.dataset.armed=1;b.textContent="❓";setTimeout(function(){b.dataset.armed="";b.textContent="🗑️"},2500)}}
+});
+setInterval(function(){if(tab!=="med"||true)renderAlerts()},30000);
+</script>
+</body>
+</html>
